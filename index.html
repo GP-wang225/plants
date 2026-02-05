@@ -153,7 +153,9 @@
             
             modalBody.innerHTML = `<p style="text-align:center; padding:50px;">正在加载内容...</p>`;
             modal.style.display = 'flex';
-
+            if (type === 'blog') {
+        window.location.hash = `blog/${data.fileName}`;
+            }
             try {
                 let markdownContent = "";
                 // 如果是博客，去抓取独立的 .md 文件
@@ -181,9 +183,27 @@
         }
 
         function closeModal() { modal.style.display = 'none'; }
-
+        history.pushState("", document.title, window.location.pathname + window.location.search);
+        
         // 初始运行
         renderPlants();
+        async function checkHash() {
+            const hash = window.location.hash;
+            if (hash.startsWith('#blog/')) {
+                const fileName = hash.replace('#blog/', '');
+                // 在清单里找到对应文件名的索引
+                const index = blogData.findIndex(b => b.fileName === fileName);
+                if (index !== -1) {
+                    switchChannel('blog'); // 确保先切换到博客频道
+                    openModal('blog', index);
+                }
+            }
+        }
+
+        // 页面加载时检测一次
+        window.addEventListener('load', checkHash);
+        // 如果用户点“后退”或手动改地址，也要检测
+        window.addEventListener('hashchange', checkHash);
     </script>
 </body>
 </html>
