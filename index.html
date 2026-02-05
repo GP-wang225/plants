@@ -22,7 +22,6 @@
 
         header { text-align: center; margin-bottom: 30px; }
 
-        /* 频道切换 */
         .site-nav { margin-bottom: 40px; display: flex; gap: 15px; }
         .site-nav button {
             background: white; border: 1px solid #ddd; padding: 10px 25px;
@@ -33,10 +32,8 @@
             background: var(--primary-green); color: white; border-color: var(--primary-green);
         }
 
-        /* 容器布局 */
         .main-grid { max-width: 900px; width: 100%; }
 
-        /* 卡片通用样式 */
         .item-card {
             background: var(--card-white); margin-bottom: 25px;
             border-radius: 16px; overflow: hidden;
@@ -45,17 +42,15 @@
         }
         .item-card:hover { transform: translateY(-5px); box-shadow: 0 12px 30px rgba(0,0,0,0.1); }
 
-        /* 植物志排版 */
         .plant-layout { display: flex; flex-wrap: wrap; }
         .info-side { flex: 1.2; padding: 30px; min-width: 300px; }
         .image-side { flex: 1; min-height: 200px; position: relative; }
         .plant-img { width: 100%; height: 100%; object-fit: cover; position: absolute; }
 
-        /* 博客列表排版 */
         .blog-item { padding: 30px; border-left: 6px solid var(--accent-gold); }
         .blog-date { font-family: monospace; color: var(--accent-gold); font-weight: bold; }
 
-        /* 弹窗 (Modal) 毛玻璃效果 */
+        /* 弹窗样式 */
         .modal-overlay {
             display: none; position: fixed; top: 0; left: 0;
             width: 100%; height: 100%; background: rgba(0,0,0,0.6);
@@ -66,10 +61,8 @@
             background: rgba(255, 255, 255, 0.98); padding: 40px;
             max-width: 750px; width: 90%; max-height: 85vh;
             overflow-y: auto; border-radius: 24px; position: relative;
-            box-shadow: 0 25px 50px rgba(0,0,0,0.3);
         }
 
-        /* Markdown 详情页微调 */
         .markdown-content { line-height: 1.8; color: #333; }
         .markdown-content h2, .markdown-content h3 { color: var(--primary-green); margin-top: 1.5em; }
         .markdown-content img { max-width: 100%; border-radius: 12px; margin: 20px 0; }
@@ -88,7 +81,6 @@
 
     <header>
         <h1>我的数字花园</h1>
-        <p style="color: #999;">记录花开的声音，整理思维的碎块。</p>
         <nav class="site-nav">
             <button onclick="switchChannel('plants')" id="btn-plants" class="active">🌿 植物档案</button>
             <button onclick="switchChannel('blog')" id="btn-blog">✍️ 个人随笔</button>
@@ -109,17 +101,19 @@
         const grid = document.getElementById('main-grid');
         const modal = document.getElementById('modal');
         const modalBody = document.getElementById('modal-body');
+        
+        // 存储排序后的动态数据，解决索引对应问题
+        let currentSortedData = [];
 
-        // 切换频道
         function switchChannel(type) {
             document.querySelectorAll('.site-nav button').forEach(b => b.classList.remove('active'));
             document.getElementById('btn-' + type).classList.add('active');
             type === 'plants' ? renderPlants() : renderBlog();
         }
 
-        // 渲染植物卡片
         function renderPlants() {
-            grid.innerHTML = plantsData.map((p, i) => `
+            currentSortedData = [...plantsData].sort((a, b) => new Date(b.date) - new Date(a.date));
+            grid.innerHTML = currentSortedData.map((p, i) => `
                 <div class="item-card" onclick="openModal('plants', ${i})">
                     <div class="plant-layout">
                         <div class="info-side">
@@ -127,17 +121,15 @@
                             <h2 style="margin:10px 0">${p.name}</h2>
                             <p style="color:#666; font-size:0.95rem;">${p.note}</p>
                         </div>
-                        <div class="image-side">
-                            <img src="${p.image}" class="plant-img">
-                        </div>
+                        <div class="image-side"><img src="${p.image}" class="plant-img"></div>
                     </div>
                 </div>
             `).join('');
         }
 
-        // 渲染博客列表
         function renderBlog() {
-            grid.innerHTML = blogData.map((b, i) => `
+            currentSortedData = [...blogData].sort((a, b) => new Date(b.date) - new Date(a.date));
+            grid.innerHTML = currentSortedData.map((b, i) => `
                 <div class="item-card blog-item" onclick="openModal('blog', ${i})">
                     <span class="blog-date">${b.date}</span>
                     <h2 style="margin:10px 0">${b.title}</h2>
@@ -146,64 +138,71 @@
             `).join('');
         }
 
-        // 异步加载并打开弹窗
         async function openModal(type, index) {
-            const data = type === 'plants' ? plantsData[index] : blogData[index];
-            const title = data.name || data.title;
-            
-            modalBody.innerHTML = `<p style="text-align:center; padding:50px;">正在加载内容...</p>`;
-            modal.style.display = 'flex';
+            const data = type === 'plants' ? currentSortedData[index] : currentSortedData[index];
+            if (!data) return;
+
+            // 设置 Hash 路由
             if (type === 'blog') {
-        window.location.hash = `blog/${data.fileName}`;
+                window.location.hash = `blog/${data.fileName}`;
+            } else {
+                window.location.hash = `plant/${encodeURIComponent(data.name)}`;
             }
+
+            modalBody.innerHTML = `<p style="text-align:center; padding:50px;">加载中...</p>`;
+            modal.style.display = 'flex';
+
             try {
-                let markdownContent = "";
-                // 如果是博客，去抓取独立的 .md 文件
+                let markdown = "";
                 if (type === 'blog') {
-                    const response = await fetch(`posts/${data.fileName}`);
-                    if (!response.ok) throw new Error('文件找不到了');
-                    markdownContent = await response.text();
+                    const res = await fetch(`posts/${data.fileName}`);
+                    markdown = res.ok ? await res.text() : "文章去哪了？";
                 } else {
-                    // 植物志可以直接用 posts.js 里的简短说明
-                    markdownContent = data.content || data.note;
+                    markdown = data.content || data.note;
                 }
 
-                const htmlContent = marked.parse(markdownContent);
                 modalBody.innerHTML = `
-                    <h1 style="color:var(--primary-green); font-size:2.2rem; margin-bottom:10px;">${title}</h1>
-                    <div style="color:#bbb; margin-bottom:30px;">Published on ${data.date}</div>
-                    <div class="markdown-content">${htmlContent}</div>
+                    <h1 style="color:var(--primary-green); margin-bottom:10px;">${data.name || data.title}</h1>
+                    <div style="color:#bbb; margin-bottom:30px;">${data.date}</div>
+                    <div class="markdown-content">${marked.parse(markdown)}</div>
                 `;
             } catch (err) {
-                modalBody.innerHTML = `<div style="text-align:center; padding:50px;">
-                    <h2>哎呀，加载失败了</h2>
-                    <p>请检查 <b>posts/${data.fileName}</b> 是否存在。</p>
-                </div>`;
+                modalBody.innerHTML = "加载失败";
             }
         }
 
-        function closeModal() { modal.style.display = 'none'; }
-        history.pushState("", document.title, window.location.pathname + window.location.search);
-        
-        // 初始运行
-        renderPlants();
+        function closeModal() {
+            modal.style.display = 'none';
+            // 清除 Hash 恢复地址栏
+            history.replaceState(null, document.title, window.location.pathname + window.location.search);
+        }
+
+        // 检测 Hash 实现分享和后退功能
         async function checkHash() {
             const hash = window.location.hash;
+            if (!hash || hash === "#") {
+                modal.style.display = 'none';
+                return;
+            }
+
             if (hash.startsWith('#blog/')) {
                 const fileName = hash.replace('#blog/', '');
-                // 在清单里找到对应文件名的索引
-                const index = blogData.findIndex(b => b.fileName === fileName);
-                if (index !== -1) {
-                    switchChannel('blog'); // 确保先切换到博客频道
-                    openModal('blog', index);
-                }
+                switchChannel('blog');
+                const index = currentSortedData.findIndex(b => b.fileName === fileName);
+                if (index !== -1) openModal('blog', index);
+            } else if (hash.startsWith('#plant/')) {
+                const name = decodeURIComponent(hash.replace('#plant/', ''));
+                switchChannel('plants');
+                const index = currentSortedData.findIndex(p => p.name === name);
+                if (index !== -1) openModal('plants', index);
             }
         }
 
-        // 页面加载时检测一次
-        window.addEventListener('load', checkHash);
-        // 如果用户点“后退”或手动改地址，也要检测
         window.addEventListener('hashchange', checkHash);
+        window.addEventListener('load', () => {
+            renderPlants(); // 先渲染默认数据
+            checkHash();    // 再根据 hash 决定是否弹窗
+        });
     </script>
 </body>
 </html>
